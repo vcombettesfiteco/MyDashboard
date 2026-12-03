@@ -1,0 +1,71 @@
+/* White mode of the normal theme: the same smoked glass, but frosted white on a pale lavender background, dark text,
+   a deeper violet accent. html.light is set before the page renders (see src/page.js) and toggled by theme.js.
+   :not(.jarvis): the JARVIS mode keeps its own dark HUD. */
+html.light:not(.jarvis) {
+  --bg: #f3f2f8;
+  --surface: rgba(255, 255, 255, 0.62);
+  --surface-solid: #ffffff;
+  --surface-2: rgba(30, 24, 70, 0.035);
+  --surface-3: rgba(30, 24, 70, 0.07);
+  --border: rgba(30, 24, 70, 0.08);
+  --border-strong: rgba(30, 24, 70, 0.16);
+  --text: #1d1a2c;
+  --muted: #5b586f;
+  --faint: #8c89a1;
+  --line: rgba(30, 24, 70, 0.08);
+  --accent: #6a48ff;
+  --accent-soft: #5534e0;
+  --accent-bg: rgba(106, 72, 255, 0.1);
+  --success: #0f9a64;
+  --success-bg: rgba(15, 154, 100, 0.1);
+  --warning: #b97a06;
+  --danger: #dc3a52;
+  --danger-bg: rgba(220, 58, 82, 0.1);
+  --glass: linear-gradient(160deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.55) 45%, rgba(255, 255, 255, 0.7));
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 12px 32px -16px rgba(40, 30, 100, 0.28);
+  --glow: 0 0 0 1px rgba(106, 72, 255, 0.35), 0 6px 20px -6px rgba(106, 72, 255, 0.45);
+  --scroll: rgba(30, 24, 70, 0.2) transparent;
+  --page-bg:
+    radial-gradient(1000px 600px at 15% -5%, rgba(124, 92, 255, 0.16), transparent 70%),
+    radial-gradient(800px 600px at 105% 100%, rgba(70, 120, 255, 0.12), transparent 70%),
+    radial-gradient(600px 400px at 60% 55%, rgba(200, 120, 255, 0.07), transparent 70%),
+    var(--bg);
+  --title-tint: linear-gradient(180deg, rgba(106, 72, 255, 0.035), rgba(106, 72, 255, 0));
+  color-scheme: light;
+}
+html.light:not(.jarvis) ::selection { background: rgba(106, 72, 255, 0.22); }
+
+/* Colors written for the dark background */
+html.light:not(.jarvis) .is-loading { background-image: linear-gradient(90deg, rgba(30, 24, 70, 0.05) 25%, rgba(30, 24, 70, 0.12) 50%, rgba(30, 24, 70, 0.05) 75%); }
+html.light:not(.jarvis) .docs-search input { background-color: rgba(255, 255, 255, 0.7); }
+html.light:not(.jarvis) .docs-search input:focus { background-color: #fff; }
+html.light:not(.jarvis) .docs-search input::-webkit-search-cancel-button:hover,
+html.light:not(.jarvis) .copy-button:hover, html.light:not(.jarvis) .card-link:hover { background-color: var(--surface-3); }
+html.light:not(.jarvis) .docs-results, html.light:not(.jarvis) .sprint-pop .sprint-section { background: var(--surface-solid);
+  box-shadow: 0 18px 44px -10px rgba(40, 30, 100, 0.3); }
+html.light:not(.jarvis) .person-dialog { box-shadow: 0 30px 70px rgba(40, 30, 100, 0.3); }
+html.light:not(.jarvis) .card-icon { border-color: var(--border); }
+html.light:not(.jarvis) .card-icon.dark { background: var(--surface-3); }
+html.light:not(.jarvis) .card-icon.claude { color: #c4613d; }
+html.light:not(.jarvis) .card-icon.azure { color: #0b6fc2; }
+html.light:not(.jarvis) .card-icon.orange { color: #cf6d06; }
+html.light:not(.jarvis) .sprint-stat { background: rgba(255, 255, 255, 0.6); }
+/* White text on hover or when active: the text color, or the accent */
+html.light:not(.jarvis) .docs-result.active, html.light:not(.jarvis) .note-add:hover, html.light:not(.jarvis) .card-link:hover,
+html.light:not(.jarvis) a.assist-item:hover, html.light:not(.jarvis) a.assist-item.late:hover, html.light:not(.jarvis) .release-env:hover,
+html.light:not(.jarvis) .word-new:hover, html.light:not(.jarvis) .person-close:hover, html.light:not(.jarvis) .person-tabs button:hover,
+html.light:not(.jarvis) .person-list li.bold, html.light:not(.jarvis) .person-link:hover { color: var(--text); }
+html.light:not(.jarvis) .sprint-section li a:hover, html.light:not(.jarvis) .person-tabs button.active { color: var(--accent); }
+html.light:not(.jarvis) .person-tabs button.active { background: var(--accent-bg); box-shadow: inset 0 0 0 1px rgba(106, 72, 255, 0.35); }
+/* Word of the day */
+html.light:not(.jarvis) .word-romaji, html.light:not(.jarvis) .word-sentence-romaji { color: var(--accent-soft); }
+html.light:not(.jarvis) .word-fr, html.light:not(.jarvis) .word-translation { color: var(--text); }
+html.light:not(.jarvis) .word-translation-en { color: var(--muted); }
+html.light:not(.jarvis) .word-sentence strong { color: var(--danger); }
+/* Tile tones a little deeper, to keep their contrast on white */
+html.light:not(.jarvis) .card[data-tile="revue-terminee"] { --tone: #0aa2bd; }
+html.light:not(.jarvis) .card[data-tile="recette"], html.light:not(.jarvis) .sprint-stat:nth-child(2) { --tone: #d98706; }
+html.light:not(.jarvis) [data-level="modere"] { --lvl: #d4a106; }
+
+/* Cross-fade of the switch (theme.js) */
+html.theme-vt::view-transition-old(root), html.theme-vt::view-transition-new(root) { animation-duration: 0.45s; animation-timing-function: ease-in-out; }

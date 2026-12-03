@@ -1,0 +1,15 @@
+{
+  "name": "mydashboard",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node --watch-path=server.js --watch-path=src --watch-path=public --watch-path=.env server.js"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "ldapts": "^7.4.0",
+    "mongodb": "^6.22.0",
+    "mysql2": "^3.24.6",
+    "node-ical": "^0.27.3"
+  }
+}

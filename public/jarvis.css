@@ -1,0 +1,246 @@
+/* JARVIS mode: a cyan holographic HUD over a dark circuit board, the tiles laid around the core of JARVIS.
+   html.jarvis: the theme (set before the page renders, see src/page.js); html.jarvis-layout: the layout around
+   the core (set by jarvis.js, once layout.js has read the normal grid). The transitions are run by jarvis.js. */
+html.jarvis {
+  --bg: #010811;
+  --surface: rgba(0, 22, 34, 0.6);
+  --surface-solid: #03121c;
+  --surface-2: rgba(0, 229, 255, 0.04);
+  --surface-3: rgba(0, 229, 255, 0.09);
+  --border: rgba(0, 229, 255, 0.18);
+  --border-strong: rgba(0, 229, 255, 0.4);
+  --text: #dffcff;
+  --muted: #8fd3e0;
+  --faint: #4f8c9b;
+  --line: rgba(0, 229, 255, 0.14);
+  --accent: #00e5ff;
+  --accent-soft: #6ff3ff;
+  --accent-bg: rgba(0, 229, 255, 0.12);
+  --success: #3dffb5;
+  --success-bg: rgba(61, 255, 181, 0.1);
+  --warning: #ffd36b;
+  --danger: #ff4d6a;
+  --danger-bg: rgba(255, 77, 106, 0.13);
+  --radius: 4px;
+  --radius-sm: 3px;
+  --glass: linear-gradient(180deg, rgba(0, 229, 255, 0.06), rgba(0, 229, 255, 0.01) 40%, rgba(0, 229, 255, 0.03));
+  --glass-shadow: inset 0 0 24px rgba(0, 229, 255, 0.06), 0 0 18px -6px rgba(0, 229, 255, 0.35);
+  --glow: 0 0 0 1px rgba(0, 229, 255, 0.6), 0 0 18px rgba(0, 229, 255, 0.55);
+  --hud: 'Orbitron', 'Rajdhani', 'Outfit', sans-serif;
+  --scroll: rgba(0, 229, 255, 0.35) transparent;
+  --title-tint: linear-gradient(180deg, rgba(0, 229, 255, 0.07), rgba(0, 229, 255, 0));
+  /* Circuit board: fine grid, larger traces, cyan glows */
+  --page-bg:
+    radial-gradient(900px 520px at 58% 55%, rgba(0, 200, 255, 0.12), transparent 70%),
+    radial-gradient(700px 500px at 0% 0%, rgba(0, 160, 255, 0.1), transparent 70%),
+    radial-gradient(700px 500px at 100% 100%, rgba(0, 229, 255, 0.08), transparent 70%),
+    repeating-linear-gradient(0deg, rgba(0, 229, 255, 0.045) 0 1px, transparent 1px 120px),
+    repeating-linear-gradient(90deg, rgba(0, 229, 255, 0.045) 0 1px, transparent 1px 120px),
+    repeating-linear-gradient(0deg, rgba(0, 229, 255, 0.02) 0 1px, transparent 1px 24px),
+    repeating-linear-gradient(90deg, rgba(0, 229, 255, 0.02) 0 1px, transparent 1px 24px),
+    var(--bg);
+  color-scheme: dark;
+}
+html.jarvis body { font-family: 'Rajdhani', 'Outfit', system-ui, 'Segoe UI', 'Yu Gothic UI', sans-serif; font-weight: 500; }
+html.jarvis ::selection { background: rgba(0, 229, 255, 0.35); }
+/* Faint scan lines over the whole page */
+html.jarvis body::after { content: ''; position: fixed; inset: 0; z-index: 40; pointer-events: none;
+  background: repeating-linear-gradient(180deg, rgba(0, 229, 255, 0.025) 0 1px, transparent 1px 3px); }
+
+/* ---------- Panels: thin cyan frame with glowing corner brackets ---------- */
+html.jarvis aside { border-left: 2px solid rgba(0, 229, 255, 0.7); box-shadow: var(--glass-shadow), -4px 0 14px -6px rgba(0, 229, 255, 0.8); }
+html.jarvis main .card:hover { border-color: var(--border-strong); box-shadow: var(--glass-shadow), 0 0 22px -4px rgba(0, 229, 255, 0.45); }
+html.jarvis main .card::before {
+  content: ''; position: absolute; inset: -1px; z-index: 3; pointer-events: none; --c: rgba(0, 229, 255, 0.95); --l: 14px;
+  background:
+    linear-gradient(var(--c), var(--c)) top left / var(--l) 2px, linear-gradient(var(--c), var(--c)) top left / 2px var(--l),
+    linear-gradient(var(--c), var(--c)) top right / var(--l) 2px, linear-gradient(var(--c), var(--c)) top right / 2px var(--l),
+    linear-gradient(var(--c), var(--c)) bottom left / var(--l) 2px, linear-gradient(var(--c), var(--c)) bottom left / 2px var(--l),
+    linear-gradient(var(--c), var(--c)) bottom right / var(--l) 2px, linear-gradient(var(--c), var(--c)) bottom right / 2px var(--l);
+  background-repeat: no-repeat; filter: drop-shadow(0 0 3px rgba(0, 229, 255, 0.9)); }
+/* A light sweeps across a tile when the pointer enters it */
+html.jarvis main .card::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0;
+  background: linear-gradient(105deg, transparent 40%, rgba(0, 229, 255, 0.1) 50%, transparent 60%) -100% 0 / 250% 100% no-repeat; }
+html.jarvis main .card:hover::after { opacity: 1; animation: jarvis-sweep 0.9s ease-out; }
+@keyframes jarvis-sweep { from { background-position: 120% 0; } to { background-position: -100% 0; } }
+
+/* Titles: upper case HUD labels */
+html.jarvis .card-title { --title-line: rgba(0, 229, 255, 0.85); font-family: var(--hud); font-size: 0.66rem; font-weight: 600;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-soft); text-shadow: 0 0 8px rgba(0, 229, 255, 0.55); }
+html.jarvis .card-title::after { box-shadow: 0 0 6px rgba(0, 229, 255, 0.8); }
+html.jarvis .section-label, html.jarvis .agenda-label { font-family: var(--hud); font-size: 0.64rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent-soft); }
+html.jarvis .section-label::after, html.jarvis .agenda-label::after { background: linear-gradient(90deg, rgba(0, 229, 255, 0.6), transparent); }
+
+/* Round badges: a ring of light */
+html.jarvis .card-icon { color: var(--accent); background: rgba(0, 229, 255, 0.06); border: 1px solid rgba(0, 229, 255, 0.55);
+  box-shadow: 0 0 10px rgba(0, 229, 255, 0.35), inset 0 0 8px rgba(0, 229, 255, 0.25); }
+html.jarvis .card-icon.red { color: var(--danger); border-color: rgba(255, 77, 106, 0.6); box-shadow: 0 0 10px rgba(255, 77, 106, 0.35), inset 0 0 8px rgba(255, 77, 106, 0.2); }
+
+/* Numbers: Orbitron, glowing */
+html.jarvis .card-value, html.jarvis .sprint-name, html.jarvis .usage-percent, html.jarvis .word-jp,
+html.jarvis .sprint-stat b { font-family: var(--hud); letter-spacing: 0.02em; }
+html.jarvis .card-value { font-weight: 700; color: #e9feff; text-shadow: 0 0 10px rgba(0, 229, 255, 0.75), 0 0 28px rgba(0, 229, 255, 0.35); }
+html.jarvis .card-value-sm { font-size: 1rem; }
+html.jarvis .assist-group .card-value { font-size: 1.5rem; }
+html.jarvis .supervision-columns .card-value.ok { color: var(--success); text-shadow: 0 0 12px rgba(61, 255, 181, 0.6); }
+html.jarvis .supervision-columns .card-value.ko { color: var(--danger); text-shadow: 0 0 12px rgba(255, 77, 106, 0.7); }
+/* Jira tiles: a turning gauge ring in front of the count */
+html.jarvis .card[data-tile] .card-main { gap: 12px; }
+html.jarvis .card[data-tile] .card-main::before { content: ''; flex: 0 0 auto; width: 2.2rem; height: 2.2rem; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--tone) 25%, transparent); border-top-color: var(--tone); border-right-color: var(--tone);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--tone) 50%, transparent), inset 0 0 10px color-mix(in srgb, var(--tone) 35%, transparent);
+  animation: spin 6s linear infinite; }
+html.jarvis .card[data-tile] .card-main:hover::before { animation-duration: 1.2s; }
+
+/* Lists and inner blocks */
+html.jarvis .note:hover, html.jarvis a.meeting:hover { border-color: var(--border-strong); box-shadow: 0 0 14px -4px rgba(0, 229, 255, 0.6); }
+html.jarvis .note-head > span:last-child { border-radius: 2px; border: 1px solid rgba(0, 229, 255, 0.35); }
+html.jarvis .meeting::before { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+html.jarvis .card-link:hover { background: rgba(0, 229, 255, 0.08); color: #fff; }
+html.jarvis .card-link-epic, html.jarvis .assist-label, html.jarvis .release-name, html.jarvis .usage-day-label,
+html.jarvis .todo-group, html.jarvis .sprint-epic-title, html.jarvis .person-section { font-family: var(--hud); font-size: 0.56rem; letter-spacing: 0.12em; text-transform: uppercase; }
+html.jarvis .assist-item { border-radius: 2px; border: 1px solid rgba(0, 229, 255, 0.25); }
+html.jarvis .assist-item.late { border-color: rgba(255, 77, 106, 0.4); }
+html.jarvis .supervision-columns .assist-group:has(.card-value.ko) { border-color: rgba(255, 77, 106, 0.5);
+  background: linear-gradient(180deg, rgba(255, 77, 106, 0.12), var(--surface-2)); box-shadow: inset 0 0 18px rgba(255, 77, 106, 0.15); }
+
+/* Gauges: segmented bars of light */
+html.jarvis .usage-bar { border-radius: 1px; background: rgba(0, 229, 255, 0.07); box-shadow: inset 0 0 0 1px rgba(0, 229, 255, 0.2); }
+html.jarvis .usage-bar > div { border-radius: 0; background: linear-gradient(90deg, #0077ff, #00e5ff); box-shadow: 0 0 12px rgba(0, 229, 255, 0.8);
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px); mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px); }
+html.jarvis .usage-bar.warn > div { background: var(--warning); }
+html.jarvis .usage-bar.danger > div { background: var(--danger); }
+html.jarvis .usage-day-bar { border-radius: 0; background: rgba(0, 229, 255, 0.45);
+  -webkit-mask: repeating-linear-gradient(0deg, #000 0 3px, transparent 3px 5px); mask: repeating-linear-gradient(0deg, #000 0 3px, transparent 3px 5px); }
+html.jarvis .usage-day.today .usage-day-bar { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+/* Daily activity of the Claude tile: taller, at least 6 segments (3 px + 2 px gap) high, a little closer to the bars above */
+html.jarvis #claude-card .usage-days { margin-top: 12px; min-height: auto; }
+html.jarvis .usage-day-track { min-height: 28px; }
+html.jarvis .run-dot.running { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+
+/* Fields and buttons */
+html.jarvis .docs-search input, html.jarvis .todo-row input, html.jarvis .note-form input, html.jarvis .note-form textarea {
+  border-radius: 2px; background-color: rgba(0, 229, 255, 0.035); }
+html.jarvis .docs-search input:focus, html.jarvis .todo-row input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 16px rgba(0, 229, 255, 0.35); }
+html.jarvis .docs-results, html.jarvis .sprint-pop .sprint-section { border-radius: 3px; background: #021320ee;
+  box-shadow: 0 0 30px rgba(0, 229, 255, 0.18), 0 24px 60px rgba(0, 0, 0, 0.8); }
+html.jarvis .docs-result.active { background: rgba(0, 229, 255, 0.14); box-shadow: inset 2px 0 0 var(--accent); }
+html.jarvis .todo-level, html.jarvis .btn, html.jarvis .word-new, html.jarvis .note-add { border-radius: 2px; }
+html.jarvis .btn-primary { border-color: var(--accent); background: rgba(0, 229, 255, 0.12); box-shadow: var(--glow); }
+html.jarvis .btn-primary { border-radius: 2px; color: #eaffff; }
+html.jarvis kbd { border-radius: 2px; color: var(--accent-soft); }
+html.jarvis .person-dialog { border-radius: 4px; box-shadow: 0 0 40px rgba(0, 229, 255, 0.25), 0 30px 70px rgba(0, 0, 0, 0.7); }
+html.jarvis .person-tabs button.active { background: rgba(0, 229, 255, 0.16); box-shadow: inset 0 0 0 1px rgba(0, 229, 255, 0.55), 0 0 14px -2px rgba(0, 229, 255, 0.6); }
+
+/* Sprint at the top of the sidebar: a system banner above its name */
+html.jarvis .sprint-name { font-size: 1rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #eaffff;
+  text-shadow: 0 0 12px rgba(0, 229, 255, 0.7); }
+/* Play button restarting JARVIS on the taskbar, at the top right of the left panel (jarvis.js) */
+.jarvis-restart { display: none; }
+html.jarvis aside { position: relative; }
+html.jarvis .jarvis-restart { display: grid; place-items: center; position: absolute; top: 10px; right: 10px; z-index: 3; width: 26px; height: 26px; padding: 0;
+  border-radius: 50%; border: 1px solid rgba(0, 229, 255, 0.6); background: rgba(0, 229, 255, 0.06); color: var(--accent); cursor: pointer;
+  box-shadow: 0 0 10px rgba(0, 229, 255, 0.35), inset 0 0 8px rgba(0, 229, 255, 0.2); transition: box-shadow 0.2s, background 0.2s; }
+html.jarvis .jarvis-restart svg { width: 12px; height: 12px; margin-left: 2px; fill: currentColor; filter: drop-shadow(0 0 3px var(--accent)); }
+html.jarvis .jarvis-restart:hover { background: rgba(0, 229, 255, 0.16); box-shadow: 0 0 18px rgba(0, 229, 255, 0.7), inset 0 0 10px rgba(0, 229, 255, 0.3); }
+html.jarvis .jarvis-restart.busy { animation: jarvis-restart-pulse 0.8s ease-in-out infinite alternate; cursor: progress; }
+html.jarvis .jarvis-restart.done { color: var(--success); border-color: var(--success); box-shadow: 0 0 14px rgba(61, 255, 181, 0.6); }
+html.jarvis .jarvis-restart.failed { color: var(--danger); border-color: var(--danger); box-shadow: 0 0 14px rgba(255, 77, 106, 0.6); }
+@keyframes jarvis-restart-pulse { to { box-shadow: 0 0 22px rgba(0, 229, 255, 0.9), inset 0 0 12px rgba(0, 229, 255, 0.4); } }
+
+html.jarvis .sprint-brand::before { content: 'J.A.R.V.I.S · systèmes en ligne'; display: block; margin-bottom: 2px; font-size: 0.5rem; font-weight: 500; white-space: nowrap;
+  letter-spacing: 0.18em; color: var(--accent); text-shadow: 0 0 6px var(--accent); }
+html.jarvis main .card.drop-target { box-shadow: 0 0 0 2px var(--accent), 0 0 22px rgba(0, 229, 255, 0.5); }
+
+/* ---------- Layout around the core ---------- */
+/* 5 columns x 4 rows under the top bar: the core in the middle (3 x 2), the tiles all around it, clockwise from the top
+   left. !important: the grid places that layout.js writes on the tiles stay for the normal mode. */
+html.jarvis-layout main { grid-template-rows: auto repeat(4, minmax(0, 1fr)) !important; }
+html.jarvis-layout main .card[data-tile="dev"] { grid-area: 2 / 1 !important; }
+html.jarvis-layout main .card[data-tile="revue"] { grid-area: 2 / 2 !important; }
+html.jarvis-layout main .card[data-tile="recette"] { grid-area: 2 / 3 !important; }
+html.jarvis-layout main .card[data-tile="revue-terminee"] { grid-area: 2 / 4 !important; }
+html.jarvis-layout main .card[data-tile="mep"] { grid-area: 2 / 5 !important; }
+html.jarvis-layout main #todo-card { grid-area: 3 / 5 / span 2 / auto !important; }
+html.jarvis-layout main #supervision-card { grid-area: 5 / 5 !important; }
+html.jarvis-layout main #word-card { grid-area: 5 / 4 !important; }
+html.jarvis-layout main #conges-card { grid-area: 5 / 3 !important; }
+html.jarvis-layout main #claude-card { grid-area: 5 / 2 !important; }
+html.jarvis-layout main #assist-card { grid-area: 5 / 1 !important; }
+html.jarvis-layout main #re7-card { grid-area: 4 / 1 !important; }
+html.jarvis-layout main #release-card { grid-area: 3 / 1 !important; }
+html.jarvis-layout .layout-ghost, html.jarvis-layout .resize-outline { display: none !important; }
+
+/* Supervision in its small corner: a list of readouts (label on the left, value on the right, a red or green mark on
+   the edge) sharing the height of the tile, on two columns once the tile is wide enough */
+html.jarvis-layout #supervision-card { container: supervision / inline-size; }
+html.jarvis-layout #supervision-card .supervision-columns { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(20px, 1fr); gap: 4px;
+  margin-top: 4px; padding-right: 2px; }
+html.jarvis-layout .supervision-columns .assist-group { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px;
+  height: auto; min-height: 0; padding: 0 8px; border-left: 2px solid var(--success); background: linear-gradient(90deg, rgba(61, 255, 181, 0.08), transparent 70%); }
+html.jarvis-layout .supervision-columns .assist-group:has(.card-value.ko) { border-left-color: var(--danger); box-shadow: none;
+  background: linear-gradient(90deg, rgba(255, 77, 106, 0.16), transparent 70%); }
+html.jarvis-layout .supervision-columns .assist-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 0.5rem; }
+html.jarvis-layout .supervision-columns .card-value { flex: none; margin: 0; font-size: 0.85rem; line-height: 1; }
+@container supervision (max-width: 260px) {
+  html.jarvis-layout #supervision-card .supervision-info { display: none; }
+}
+@container supervision (min-width: 320px) {
+  html.jarvis-layout #supervision-card .supervision-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* The core: a loader of concentric rings turning at different speeds, two bright arcs running fast, an iris inside */
+.jarvis-core { display: none; }
+html.jarvis-layout .jarvis-core { grid-area: 3 / 2 / span 2 / span 3; position: relative; display: grid; place-items: center; min-width: 0; min-height: 0;
+  pointer-events: none; }
+.jarvis-core svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: #00e5ff; filter: drop-shadow(0 0 4px rgba(0, 229, 255, 0.8)); }
+/* Turns around the centre of the core (the SVG origin), not around each shape's own box: the arcs are partial */
+.jarvis-core .spin { transform-box: view-box; transform-origin: 0 0; animation: spin var(--t, 40s) linear infinite; }
+.jarvis-core .spin.rev { animation-direction: reverse; }
+.jarvis-core .arc { stroke: #eaffff; stroke-linecap: round; filter: drop-shadow(0 0 6px #00e5ff) drop-shadow(0 0 14px #00e5ff); }
+.jarvis-core .seconds { stroke: #eaffff; stroke-width: 3; stroke-dasharray: 0 60; transition: stroke-dasharray 0.3s; }
+.jarvis-core .disc { fill: rgba(0, 17, 26, 0.85); stroke-width: 2; filter: drop-shadow(0 0 12px #00e5ff); }
+/* Iris in the disc: glowing fibres around a dark pupil that breathes; it slides towards the pointer (jarvis.js) */
+.jarvis-core .iris { transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+.jarvis-core .iris-fill { fill: url(#jarvis-iris-fill); stroke: none; }
+.jarvis-core .fibres { stroke: #eaffff; stroke-width: 0.8; opacity: 0.55; }
+.jarvis-core .iris-edge { stroke: #00e5ff; stroke-width: 2.5; filter: drop-shadow(0 0 6px #00e5ff); }
+.jarvis-core .pupil { fill: #00080d; stroke: #00e5ff; stroke-width: 1.5; transform-box: fill-box; transform-origin: center;
+  animation: jarvis-pupil 4s ease-in-out infinite; }
+.jarvis-core .glint { fill: #fff; stroke: none; opacity: 0.85; }
+@keyframes jarvis-pupil { 50% { transform: scale(1.25); } }
+/* Eyelid: clipped to the iris and kept above it until a click makes the eye blink (jarvis.js) */
+/* Open: its edge just above the iris (hidden by the clip); closed (jarvis.js): its edge just below it */
+.jarvis-core .lid { transform: translateY(-10px); }
+.jarvis-core .lid-skin { fill: #021320; stroke: none; }
+.jarvis-core .lid-edge { stroke: #00e5ff; stroke-width: 2; filter: drop-shadow(0 0 5px #00e5ff); }
+
+/* Days of the month along the top edge, today lit */
+.jarvis-days { display: none; }
+html.jarvis .jarvis-days { position: fixed; z-index: 2; top: 0; left: var(--gap); right: var(--gap); height: var(--gap); display: flex; justify-content: space-between;
+  align-items: center; pointer-events: none; font: 600 calc(var(--gap) * 0.62)/1 'Orbitron', monospace; color: rgba(0, 229, 255, 0.45); }
+html.jarvis .jarvis-days span { padding: 1px 3px; }
+html.jarvis .jarvis-days .past { color: rgba(0, 229, 255, 0.25); }
+html.jarvis .jarvis-days .today { border-radius: 2px; color: #001018; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+
+/* ---------- Transition ---------- */
+/* Switching with View Transitions (jarvis.js): the tiles glide to their new places (per-tile delays set by jarvis.js),
+   their old and new looks blending; the page itself is revealed in a circle from the core (--jarvis-x/y), growing
+   when the mode goes on, shrinking back into the core when it goes off. */
+html.jarvis-vt-on::view-transition-group(*), html.jarvis-vt-off::view-transition-group(*) {
+  animation-duration: 0.75s; animation-timing-function: cubic-bezier(0.65, 0, 0.25, 1); }
+html.jarvis-vt-on::view-transition-old(*), html.jarvis-vt-on::view-transition-new(*),
+html.jarvis-vt-off::view-transition-old(*), html.jarvis-vt-off::view-transition-new(*) {
+  height: 100%; object-fit: cover; animation-duration: 0.6s; animation-timing-function: ease-in-out; }
+html.jarvis-vt-on::view-transition-old(root), html.jarvis-vt-off::view-transition-new(root) { animation: none; }
+html.jarvis-vt-on::view-transition-new(root) { animation: jarvis-reveal 0.9s cubic-bezier(0.65, 0, 0.35, 1) both; }
+html.jarvis-vt-off::view-transition-old(root) { z-index: 1; animation: jarvis-reveal 0.8s cubic-bezier(0.65, 0, 0.35, 1) reverse both; }
+html.jarvis-vt-on::view-transition-new(jarvis-core) { animation: jarvis-core-in 0.5s ease-out both; }
+@keyframes jarvis-reveal {
+  from { clip-path: circle(0 at var(--jarvis-x) var(--jarvis-y)); filter: brightness(1.8) saturate(1.4); }
+  to { clip-path: circle(150vmax at var(--jarvis-x) var(--jarvis-y)); filter: none; }
+}
+@keyframes jarvis-core-in { from { opacity: 0; } }
+
+/* Tiles hidden between two steps of the transition */
+main .card.jarvis-hidden, .jarvis-core.jarvis-hidden { opacity: 0 !important; }
