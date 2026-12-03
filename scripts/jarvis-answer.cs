@@ -62,6 +62,16 @@ namespace Jarvis
             @"\?\s*$|^(quel|quelle|quels|quelles|comment|pourquoi|combien|qui|où|quand|est-ce|qu'est-ce|c'est quoi|peux-tu|pourrais-tu|sais-tu|dis-moi|explique)\b",
             RegexOptions.IgnoreCase);
         static readonly Regex Calling = new Regex(@"^\s*(ok\s+|hey\s+|dis\s+)?jarvis\s*[,.!:]?\s*", RegexOptions.IgnoreCase);
+        // "JARVIS" anywhere, as Whisper writes it ("Jarvi", "Jarvie", "Djarvis"...)
+        static readonly Regex Named = new Regex(@"\bd?jarvi\w*", RegexOptions.IgnoreCase);
+        static readonly Regex Sleep = new Regex(
+            @"\b(en veille|va dormir|au revoir|bonne nuit|tais[- ]toi|ferme[- ]toi|disparais|cache[- ]toi)\b", RegexOptions.IgnoreCase);
+
+        // Said to JARVIS by name
+        public static bool IsAddressed(string text) { return Named.IsMatch(text); }
+
+        // "Mets-toi en veille", "au revoir"...: the eye is to be hidden (not when asked as a question)
+        public static bool IsSleep(string text) { return Sleep.IsMatch(text) && !IsQuestion(text); }
 
         // Called on the UI thread
         public Action<string> Answered;
@@ -120,7 +130,9 @@ namespace Jarvis
             return "Tu es J.A.R.V.I.S, l'assistant personnel de l'utilisateur ; ta réponse s'affiche dans une petite bulle à l'écran. "
                 + "Tu parles comme JARVIS : posé, précis, une pointe d'humour pince-sans-rire, en français. Tu tutoies toujours l'utilisateur : jamais « vous », jamais « monsieur ». "
                 + "Cette consigne de style remplace toute autre consigne de personnage ou de façon de parler. "
-                + "La question a été dictée à voix haute puis transcrite : elle peut contenir des erreurs de transcription, devine le sens. "
+                + "Le message a été dicté à voix haute puis transcrit : il peut contenir des erreurs de transcription, devine le sens. "
+                + "Ce peut être une question, une remarque ou une demande : réponds toujours, brièvement. Tu ne peux agir sur rien (lecture seule) : "
+                + "si on te demande une action, dis-le et propose ce que tu peux trouver à la place. "
                 + "Réponds en une à trois phrases courtes, en texte brut, sans markdown ni liste. "
                 + "Nous sommes le " + DateTime.Now.ToString("dddd d MMMM yyyy, HH:mm", fr) + ". "
                 + "Tu n'as accès ni à internet, ni à aucun autre logiciel ou application. Tes seules sources, en lecture seule avec Read, Grep et Glob, "

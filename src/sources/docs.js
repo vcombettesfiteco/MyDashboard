@@ -25,7 +25,8 @@ async function getDocsRepos() {
 // - the index is saved to a file outside the project (a restart reuses it instead of crawling again; outside the
 //   project because the dev server restarts on any file change in it),
 // - it is rebuilt every DOCS_INDEX_MAX_AGE_MS only, in the background,
-// - a space whose crawl fails (no page read) keeps its previous pages.
+// - a page that cannot be read (often the site's GitHub quota) keeps its previous version, and the index is then
+//   rebuilt again after DOCS_INDEX_RETRY_MS instead of DOCS_INDEX_MAX_AGE_MS.
 const DOCS_MAX_PAGES = 1000;
 const DOCS_INDEX_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 // While the site cannot be read at all, a new attempt (one call per space) is made this often
@@ -47,14 +48,19 @@ async function crawlDocsSpace({ repo, name }) {
   const seen = new Set([`/${repo}`]);
   const queue = [`/${repo}`];
   const pages = [];
+  let failed = 0;
   while (queue.length && seen.size <= DOCS_MAX_PAGES) {
     const path = queue.shift();
     let page;
     try {
       const { status, body } = await fetchText(base + encodeURI(decodeURI(path)), 20000);
-      if (status !== 200) continue;
+      if (status !== 200) {
+        failed++;
+        continue;
+      }
       page = body;
     } catch {
+      failed++;
       continue;
     }
     for (const [, link] of page.matchAll(linkPattern)) {
@@ -70,7 +76,7 @@ async function crawlDocsSpace({ repo, name }) {
     const text = htmlToText(html).replace(/\s+/g, ' ');
     pages.push({ title, space: name, url: base + path, titleKey: normalizeText(title), textKey: normalizeText(text) });
   }
-  return pages;
+  return { pages, failed };
 }
 
 function buildDocsIndex() {
@@ -78,22 +84,27 @@ function buildDocsIndex() {
     // Two spaces at a time, to stay gentle with the documentation site
     const spaces = await getDocsRepos();
     const pages = [];
-    let failed = 0;
+    let failedSpaces = 0;
+    let incomplete = false;
     for (let i = 0; i < spaces.length; i += 2) {
       const group = spaces.slice(i, i + 2);
-      const lists = await Promise.all(group.map(crawlDocsSpace));
-      lists.forEach((list, j) => {
-        if (list.length) return pages.push(...list);
-        failed++;
-        pages.push(...(docsIndex?.pages || []).filter((p) => p.space === group[j].name));
+      const crawls = await Promise.all(group.map(crawlDocsSpace));
+      crawls.forEach(({ pages: list, failed }, j) => {
+        if (!list.length) failedSpaces++;
+        if (!failed) return pages.push(...list);
+        // Pages not read this time (unreachable, or only linked from an unreachable page) keep their previous version
+        incomplete = true;
+        const read = new Set(list.map((p) => p.url));
+        pages.push(...list, ...(docsIndex?.pages || []).filter((p) => p.space === group[j].name && !read.has(p.url)));
       });
     }
-    if (failed === spaces.length) {
+    if (failedSpaces === spaces.length) {
       // Nothing could be read (site down or its GitHub quota spent): keep the index (not saved), try again later
       docsIndex = { pages: docsIndex?.pages || [], at: Date.now() - DOCS_INDEX_MAX_AGE_MS + DOCS_INDEX_RETRY_MS };
       return docsIndex;
     }
-    docsIndex = { at: Date.now(), pages };
+    // An incomplete index is used and saved, but rebuilt again after DOCS_INDEX_RETRY_MS
+    docsIndex = { at: incomplete ? Date.now() - DOCS_INDEX_MAX_AGE_MS + DOCS_INDEX_RETRY_MS : Date.now(), pages };
     try {
       fs.writeFileSync(DOCS_INDEX_FILE, JSON.stringify(docsIndex));
     } catch (err) {

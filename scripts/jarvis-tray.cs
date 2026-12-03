@@ -7,8 +7,9 @@
 //   click-through, so it never gets in the way.
 // - As soon as the eye is shown, the microphone listens; what is said is transcribed locally by Whisper
 //   (jarvis-voice.cs) as it is spoken, shown in a bubble at the top right of the eye, until 1.5 s of silence; the eye
-//   pulses with the voice. A question is answered by Claude (jarvis-answer.cs) in a second bubble. Shift+Space
-//   (while the eye is shown) starts a new listening session.
+//   pulses with the voice. Claude (jarvis-answer.cs) answers in a second bubble a question, a sentence naming
+//   JARVIS, or anything said after Shift+Space (while the eye is shown), which starts a new listening session.
+//   "Mets-toi en veille" (and the like) hides the eye.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -248,9 +249,12 @@ public static class JarvisTray
 
     // A listening session: the microphone stays open until 1.5 s of silence follow speech
     static string partialShown; // text transcribed so far in this session (null: nothing yet)
+    static bool requested;      // session started by Shift+Space: what is said is for JARVIS, question or not
+    static void ListenOnRequest() { Listen(); requested = true; }
     static void Listen()
     {
         partialShown = null;
+        requested = false;
         if (!active || !voice.Begin()) return;
         listening = true;
         answers.Cancel();
@@ -314,9 +318,22 @@ public static class JarvisTray
     static string lastHeard = "";
     static void OnTranscribed(string text)
     {
-        if (text.Length == 0) { Listen(); return; } // nothing understood: listening again
+        if (text.Length == 0) { bool r = requested; Listen(); requested = r; return; } // nothing understood: listening again
         lastHeard = text;
-        if (!Jarvis.JarvisAnswer.IsQuestion(text)) { Jarvis.JarvisLog.Write("ENTENDU", "Pas une question, affiché seulement : " + text); ShowBubble(text, false); return; }
+        if (Jarvis.JarvisAnswer.IsSleep(text))
+        {
+            Jarvis.JarvisLog.Write("ACTION", "Mise en veille demandée à la voix : " + text);
+            if (!busy) Hide();
+            return;
+        }
+        // Answered: anything said after Shift+Space, a question, or a sentence naming JARVIS; the rest (talk heard in
+        // the room once the eye opened) is only shown
+        if (!requested && !Jarvis.JarvisAnswer.IsQuestion(text) && !Jarvis.JarvisAnswer.IsAddressed(text))
+        {
+            Jarvis.JarvisLog.Write("ENTENDU", "Pas pour JARVIS (ni question, ni son nom, ni Maj+Espace), affiché seulement : " + text);
+            ShowBubble(text, false);
+            return;
+        }
         heardBubble.Show(text, false, 90);
         answerBubble.Show("Réflexion…", true, 90);
         answers.Ask(text);
@@ -337,7 +354,7 @@ public static class JarvisTray
                 if (down && KeyHeld(0x10) && !ModifierHeld())
                 {
                     spaceSwallowed = true;
-                    app.Dispatcher.BeginInvoke(new Action(Listen));
+                    app.Dispatcher.BeginInvoke(new Action(ListenOnRequest));
                     return new IntPtr(1);
                 }
                 if (up && spaceSwallowed)
