@@ -5,8 +5,8 @@
 // - The eye is the core of the JARVIS mode (public/jarvis.js): rings turning at their own speeds, the seconds filling
 //   the ring around the disc, an iris that blinks now and then. The window is transparent, always on top and
 //   click-through, so it never gets in the way.
-// - As soon as the eye is shown, the microphone listens; after 2 s of silence following speech, what was said is
-//   transcribed locally by Whisper (jarvis-voice.cs) and shown in a bubble at the top right of the eye; the eye
+// - As soon as the eye is shown, the microphone listens; what is said is transcribed locally by Whisper
+//   (jarvis-voice.cs) as it is spoken, shown in a bubble at the top right of the eye, until 1.5 s of silence; the eye
 //   pulses with the voice. A question is answered by Claude (jarvis-answer.cs) in a second bubble. Shift+Space
 //   (while the eye is shown) starts a new listening session.
 using System;
@@ -85,7 +85,7 @@ public static class JarvisTray
     static readonly Random random = new Random();
     static bool active, busy;
 
-    // Voice (jarvis-voice.cs): heard until 2 s of silence, transcribed by Whisper, shown in a bubble beside the eye
+    // Voice (jarvis-voice.cs): heard until 1.5 s of silence, transcribed by Whisper as it is spoken, shown in a bubble beside the eye
     static Jarvis.JarvisVoice voice;
     static KeyboardProc keyboardProc; // kept referenced: the hook calls it from native code
     static IntPtr keyboardHook = IntPtr.Zero;
@@ -215,7 +215,8 @@ public static class JarvisTray
 
     // ---------- Voice ----------
 
-    // The microphone opens as soon as the eye is shown; 2 s of silence after speech send what was said to Whisper.
+    // The microphone opens as soon as the eye is shown; what is said is transcribed as it is spoken, and 1.5 s of
+    // silence after speech end the request.
     // While the eye is shown, Shift+Space belongs to JARVIS (a low-level keyboard hook keeps it from the other apps)
     // and starts a new listening session. A new request replaces the bubbles and drops the one before.
     static void StartListening()
@@ -223,9 +224,11 @@ public static class JarvisTray
         if (voice == null)
         {
             voice = new Jarvis.JarvisVoice(app.Dispatcher);
-            voice.Transcribing = () => ShowBubble("Transcription…", true);
+            // What was said so far shows up while speaking; it stays (faint) while the end is transcribed
+            voice.Partial = text => { partialShown = text; if (listening) heardBubble.Show(text, true, 3600); };
+            voice.Transcribing = () => ShowBubble(partialShown != null ? partialShown + " …" : "Transcription…", true);
             voice.Transcribed = OnTranscribed;
-            voice.Ready = () => { if (listening) heardBubble.Show("Je t'écoute…", true, 3600); };
+            voice.Ready = () => { if (listening && partialShown == null) heardBubble.Show("Je t'écoute…", true, 3600); };
             voice.Silence = EndListening;
             voice.Failed = message => { Jarvis.JarvisLog.Write("ERREUR MICRO", message); StopHearing(); ShowBubble(message, false); };
             voice.Heard = (loudness, intonation) =>
@@ -243,9 +246,11 @@ public static class JarvisTray
         Listen();
     }
 
-    // A listening session: the microphone stays open until 2 s of silence follow speech
+    // A listening session: the microphone stays open until 1.5 s of silence follow speech
+    static string partialShown; // text transcribed so far in this session (null: nothing yet)
     static void Listen()
     {
+        partialShown = null;
         if (!active || !voice.Begin()) return;
         listening = true;
         answers.Cancel();

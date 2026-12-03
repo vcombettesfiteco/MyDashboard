@@ -2,8 +2,11 @@
 // inside the namespace, not to clash with those of jarvis-tray.cs).
 // Begin() opens the default microphone (waveIn, 16 kHz mono 16-bit) and records, End() closes it and has whisper.cpp
 // (whisper-cli.exe, run locally, nothing leaves the computer) transcribe the recording in French. Silence tells when
-// 2 s of silence followed speech, so that the caller can end the recording. The microphone is only open between the two. A new Begin() drops the request before it (its transcription is
-// stopped and its result never shown).
+// 1.5 s of silence followed speech, so that the caller can end the recording. The microphone is only open between the
+// two. While speech goes on, what was said so far is transcribed again and again (Partial, one at a time), so that it
+// shows up as it is spoken; when the recording ends on silence and the last of these already holds all the speech,
+// it is the final text at once, without another Whisper run. A new Begin() drops the request before it (its
+// transcription is stopped and its result never shown).
 // Whisper's files live in %USERPROFILE%\.mydashboard\whisper (see README.md).
 namespace Jarvis
 {
@@ -64,8 +67,18 @@ namespace Jarvis
         // Called on the UI thread (once per recording) when, after speech, SILENCE_MS of silence were heard, or when
         // the recording is full: the caller then ends it with End()
         public Action Silence;
+        // Called on the UI thread while recording: the text of what was said so far
+        public Action<string> Partial;
 
-        const int SILENCE_MS = 2000;
+        const int SILENCE_MS = 1500;
+        const int PARTIAL_MS = 700; // a new partial transcription at most this often, once the one before is done
+        // Partial transcriptions of the current recording (UI thread only)
+        long voicedLength;          // length of the recording at the end of the last frame of speech
+        long partialLength;         // length sent in the partial transcription under way, or in the last one
+        bool partialRunning, endWaiting; // endWaiting: End() waits for the partial under way, which holds all the speech
+        string partialText;         // text of the last partial transcription done (null: none)
+        long partialTextLength;     // length of the recording it was made from
+        DateTime lastPartial;
         const int LEAD_BYTES = RATE * 2 / 2; // before anything is said, only the last 0.5 s is kept
         double loudest = 1000, usualPitch = 0; // follow the microphone's level and the speaker's voice
         double noise;                          // background level, to tell speech from the room
@@ -84,7 +97,9 @@ namespace Jarvis
         int next;
         int session; // results of an older request are dropped
 
-        sealed class Request { public int Session; public byte[] Pcm; }
+        // Dropped: a partial transcription no longer needed (skipped if not started yet, its result left out)
+        sealed class Request { public int Session; public byte[] Pcm; public bool Partial; public volatile bool Dropped; }
+        Request currentPartial;
 
         public JarvisVoice(Dispatcher dispatcher)
         {
@@ -129,26 +144,76 @@ namespace Jarvis
             ready = false;
             spoke = silenceSignalled = false;
             silentMs = 0;
+            voicedLength = partialLength = partialTextLength = 0;
+            partialRunning = endWaiting = false;
+            partialText = null;
             recording = new MemoryStream();
             waveInStart(device);
             poll.Start();
             return true;
         }
 
-        // Closes the microphone and sends what was recorded to Whisper (unless nothing was said)
+        // Closes the microphone and sends what was recorded to Whisper (unless nothing was said). Ended on silence, all
+        // the speech was seen by WatchSilence: a partial transcription holding all of it is the final text (done:
+        // given at once; under way: waited for). Otherwise (ended by hand, mid-speech) the whole recording is sent.
         public void End()
         {
             if (!Recording) return;
             int id = session;
             var rec = recording;
+            bool allSeen = silenceSignalled;
+            long spoken = voicedLength;
             Close(true, () =>
             {
                 if (id != session) return;
                 byte[] pcm = rec.ToArray();
                 if (pcm.Length < MIN_BYTES || PeakLevel(pcm) < MIN_PEAK) { Transcribed(""); return; }
-                queue.Add(new Request { Session = id, Pcm = pcm });
+                if (allSeen && !string.IsNullOrEmpty(partialText) && partialTextLength >= spoken) { Transcribed(partialText); return; }
                 Transcribing();
+                if (allSeen && partialRunning && partialLength >= spoken) { endWaiting = true; return; }
+                StopPartial();
+                queue.Add(new Request { Session = id, Pcm = pcm });
             });
+        }
+
+        // While speech goes on: what was said so far is sent to Whisper, at most every PARTIAL_MS, one at a time
+        void MaybePartial()
+        {
+            if (Partial == null || !spoke || silenceSignalled || partialRunning || voicedLength <= partialLength) return;
+            if ((DateTime.Now - lastPartial).TotalMilliseconds < PARTIAL_MS || recording.Length < MIN_BYTES) return;
+            byte[] pcm = recording.ToArray();
+            partialRunning = true;
+            partialLength = pcm.Length;
+            lastPartial = DateTime.Now;
+            currentPartial = new Request { Session = session, Pcm = pcm, Partial = true };
+            queue.Add(currentPartial);
+        }
+
+        // A partial transcription is done (UI thread): shown, or the final text when End() waits for it
+        void PartialDone(string text, string error)
+        {
+            partialRunning = false;
+            if (error == null) { partialText = text; partialTextLength = partialLength; }
+            if (endWaiting)
+            {
+                endWaiting = false;
+                if (error == null && text.Length > 0) Transcribed(text);
+                else Transcribed(""); // not understood: listening again
+                return;
+            }
+            if (error == null && text.Length > 0 && Recording) Partial(text);
+        }
+
+        // The partial transcription under way is not needed any more: stopped, so that the final one runs at once
+        void StopPartial()
+        {
+            if (!partialRunning) return;
+            partialRunning = false;
+            currentPartial.Dropped = true;
+            lock (running)
+            {
+                try { if (whisper != null && !whisper.HasExited) whisper.Kill(); } catch (InvalidOperationException) { /* already over */ }
+            }
         }
 
         // Drops everything: recording, transcription under way, result to come
@@ -214,6 +279,7 @@ namespace Jarvis
                 waveInAddBuffer(device, h, HeaderSize);
                 next = (next + 1) % BUFFERS;
             }
+            if (device != IntPtr.Zero) MaybePartial();
         }
 
         // End of speech: a frame is speech when clearly above the background level (followed quickly downwards,
@@ -228,7 +294,7 @@ namespace Jarvis
             double level = n == 0 ? 0 : Math.Sqrt(sum / n);
             noise = noise <= 0 ? level : level < noise ? noise * 0.8 + level * 0.2 : noise * 0.998 + level * 0.002;
             bool voiced = level >= Math.Max(MIN_PEAK, noise * 3);
-            if (voiced) { spoke = true; silentMs = 0; }
+            if (voiced) { spoke = true; silentMs = 0; voicedLength = recording.Length; }
             else if (spoke) silentMs += frame.Length * 1000 / (RATE * 2);
             else if (recording.Length > 2 * LEAD_BYTES)
             {
@@ -310,7 +376,7 @@ namespace Jarvis
         {
             foreach (var request in queue.GetConsumingEnumerable())
             {
-                if (request.Session != session) continue;
+                if (request.Session != session || request.Dropped) continue;
                 string text = null, error = null;
                 try { text = Transcribe(request.Pcm); }
                 catch (Exception e) { error = "Whisper : " + e.Message; }
@@ -319,8 +385,9 @@ namespace Jarvis
                 var r = request;
                 dispatcher.BeginInvoke(new Action(() =>
                 {
-                    if (r.Session != session) return;
-                    if (error != null) Failed(error);
+                    if (r.Session != session || r.Dropped) return;
+                    if (r.Partial) PartialDone(text, error);
+                    else if (error != null) Failed(error);
                     else Transcribed(text);
                 }));
             }

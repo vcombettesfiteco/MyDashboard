@@ -127,8 +127,9 @@ namespace Jarvis
                 + "sont les dossiers suivants (projets, code et documentation), avec les projets qu'ils contiennent : " + FolderMap() + ". "
                 + "C:\\Fiteco lui-même n'est pas autorisé : cherche toujours dans l'un de ces dossiers ou de leurs projets (paramètre path de Grep et Glob). "
                 + "Ne lis jamais un fichier .env (ni .env.*, ni *.env) : ce sont des secrets. "
-                + "Pour une question sur le travail ou les projets, cherche dans ces dossiers, en ne lisant que le nécessaire pour répondre vite "
-                + "(Grep ciblé plutôt que lire des dossiers entiers). Si l'information n'y est pas, dis-le simplement, sans inventer. "
+                + "Réponds vite : une question générale se répond sans outil. Pour une question sur le travail ou les projets, cherche dans ces dossiers "
+                + "en trois appels d'outils au plus, lancés ensemble quand c'est possible (Grep ciblé sur le bon projet plutôt que lire des dossiers entiers, "
+                + "puis seulement les passages utiles). Si l'information n'y est pas, dis-le simplement, sans inventer. "
                 + "N'essaie jamais d'accéder à un autre emplacement.";
         }
 
@@ -187,7 +188,8 @@ namespace Jarvis
         {
             Directory.CreateDirectory(ContextDir);
             var folders = AllowedFolders();
-            string args = "-p --model haiku --max-turns 10 --tools \"Read,Grep,Glob\" --strict-mcp-config --no-session-persistence "
+            // Low effort: little thinking before answering (about twice as fast on a simple question)
+            string args = "-p --model haiku --effort low --max-turns 10 --tools \"Read,Grep,Glob\" --strict-mcp-config --no-session-persistence "
                 + "--disable-slash-commands --setting-sources local"
                 + (folders.Length > 0 ? " --add-dir " + string.Join(" ", folders.Select(f => "\"" + f + "\"")) : "")
                 + " --disallowedTools WebFetch WebSearch Bash " + string.Join(" ", DenyRules())
