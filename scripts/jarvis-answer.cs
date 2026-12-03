@@ -201,10 +201,14 @@ namespace Jarvis
             Directory.CreateDirectory(ContextDir);
             var folders = AllowedFolders();
             // Low effort: little thinking before answering (about twice as fast on a simple question)
+            // No terminal, device or write access: only Read/Grep/Glob exist; every tool that runs a command, writes a file,
+            // goes online or starts another agent is also denied by name, no MCP server is loaded, and hooks (which run
+            // shell commands) are turned off
             string args = "-p --model haiku --effort low --max-turns 10 --tools \"Read,Grep,Glob\" --strict-mcp-config --no-session-persistence "
-                + "--disable-slash-commands --setting-sources local"
+                + "--disable-slash-commands --setting-sources local --settings \"{\\\"disableAllHooks\\\":true}\""
                 + (folders.Length > 0 ? " --add-dir " + string.Join(" ", folders.Select(f => "\"" + f + "\"")) : "")
-                + " --disallowedTools WebFetch WebSearch Bash " + string.Join(" ", DenyRules())
+                + " --disallowedTools Bash PowerShell BashOutput KillShell Monitor Edit Write NotebookEdit WebFetch WebSearch"
+                + " Agent Task Skill " + string.Join(" ", DenyRules())
                 + " --system-prompt \"" + SystemPrompt().Replace("\"", "'") + "\"";
             var info = new ProcessStartInfo(ClaudePath(), args)
             {
