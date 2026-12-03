@@ -100,6 +100,7 @@ public static class JarvisTray
     public static void Run()
     {
         app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        BuildBackdrop();
         BuildWindow();
         BuildTrayIcon();
         BuildBubble();
@@ -200,7 +201,11 @@ public static class JarvisTray
         var area = SystemParameters.WorkArea;
         window.Left = area.Left + (area.Width - SIZE) / 2;
         window.Top = area.Top + (area.Height - SIZE) / 2;
+        ShowBackdrop(); // before the eye, so that the eye and the bubbles stay above it
         window.Show();
+        // A bubble still shown from the last time is brought back above the veil
+        foreach (var b in new[] { heardBubble, answerBubble })
+            if (b.Win.IsVisible) { b.Win.Topmost = false; b.Win.Topmost = true; }
         UpdateSeconds();
         secondsTimer.Start();
         ScheduleBlink();
@@ -562,6 +567,7 @@ public static class JarvisTray
         busy = true;
         UpdateTrayIcon();
         StopListening();
+        HideBackdrop();
         var ease = new CubicEase { EasingMode = EasingMode.EaseIn };
         for (int i = 0; i < rings.Count; i++)
         {
@@ -596,6 +602,49 @@ public static class JarvisTray
         rotate.BeginAnimation(RotateTransform.AngleProperty, anim(angleFrom, angleTo));
         ring.Opacity = opacityFrom;
         ring.BeginAnimation(UIElement.OpacityProperty, anim(opacityFrom, opacityTo));
+    }
+
+    // ---------- Backdrop ----------
+
+    // While the eye is shown, every screen is dimmed by a dark veil (click-through like the eye, so the apps below
+    // still work). It fades in with the eye and out with it.
+    const double BACKDROP_OPACITY = 0.6;
+    static Window backdrop;
+
+    static void BuildBackdrop()
+    {
+        backdrop = new Window
+        {
+            WindowStyle = WindowStyle.None, AllowsTransparency = true, Topmost = true,
+            Background = new SolidColorBrush(Color.FromRgb(0x00, 0x05, 0x0A)),
+            ShowInTaskbar = false, ShowActivated = false, Focusable = false, ResizeMode = ResizeMode.NoResize,
+            Title = "J.A.R.V.I.S · fond", Opacity = 0,
+        };
+        backdrop.SourceInitialized += delegate
+        {
+            var h = new WindowInteropHelper(backdrop).Handle;
+            SetWindowLong(h, GWL_EXSTYLE, GetWindowLong(h, GWL_EXSTYLE) | WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
+        };
+    }
+
+    static void ShowBackdrop()
+    {
+        // All the screens (read each time: a screen may have been plugged in or out)
+        backdrop.Left = SystemParameters.VirtualScreenLeft;
+        backdrop.Top = SystemParameters.VirtualScreenTop;
+        backdrop.Width = SystemParameters.VirtualScreenWidth;
+        backdrop.Height = SystemParameters.VirtualScreenHeight;
+        backdrop.BeginAnimation(UIElement.OpacityProperty, null);
+        backdrop.Opacity = 0;
+        backdrop.Show();
+        backdrop.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, BACKDROP_OPACITY, TimeSpan.FromMilliseconds(350)));
+    }
+
+    static void HideBackdrop()
+    {
+        var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(600));
+        fade.Completed += delegate { if (!active) backdrop.Hide(); };
+        backdrop.BeginAnimation(UIElement.OpacityProperty, fade);
     }
 
     // ---------- The eye ----------

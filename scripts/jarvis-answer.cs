@@ -8,7 +8,9 @@
 // What Claude may look at, and nothing else (no internet, no shell, no MCP server, no other application such as the
 // dashboard's data): read-only file tools (Read, Grep, Glob) on the folders of C:\Fiteco except PRIVE and ZIPDocs,
 // given one by one as extra directories (a file outside them needs a permission nobody can grant in print mode), with
-// PRIVE, ZIPDocs and every .env file (secrets) also denied explicitly. Its working directory is an empty folder.
+// PRIVE, ZIPDocs and every .env file (secrets) also denied explicitly; and the user's Obsidian vaults (notes, found in
+// Obsidian's own list of vaults), without their .obsidian settings folder (plugins may keep tokens there). Its
+// working directory is an empty folder.
 namespace Jarvis
 {
     using System;
@@ -137,12 +139,27 @@ namespace Jarvis
                 + "Nous sommes le " + DateTime.Now.ToString("dddd d MMMM yyyy, HH:mm", fr) + ". "
                 + "Tu n'as accès ni à internet, ni à aucun autre logiciel ou application. Tes seules sources, en lecture seule avec Read, Grep et Glob, "
                 + "sont les dossiers suivants (projets, code et documentation), avec les projets qu'ils contiennent : " + FolderMap() + ". "
+                + VaultNote()
                 + "C:\\Fiteco lui-même n'est pas autorisé : cherche toujours dans l'un de ces dossiers ou de leurs projets (paramètre path de Grep et Glob). "
                 + "Ne lis jamais un fichier .env (ni .env.*, ni *.env) : ce sont des secrets. "
                 + "Réponds vite : une question générale se répond sans outil. Pour une question sur le travail ou les projets, cherche dans ces dossiers "
                 + "en trois appels d'outils au plus, lancés ensemble quand c'est possible (Grep ciblé sur le bon projet plutôt que lire des dossiers entiers, "
                 + "puis seulement les passages utiles). Si l'information n'y est pas, dis-le simplement, sans inventer. "
                 + "N'essaie jamais d'accéder à un autre emplacement.";
+        }
+
+        // The vaults in the system prompt, with their top folders (the notes are sorted by topic there)
+        static string VaultNote()
+        {
+            var vaults = ObsidianVaults();
+            if (vaults.Length == 0) return "";
+            return "Tu as aussi les notes Obsidian de l'utilisateur (fichiers .md, lecture seule ; jamais le dossier .obsidian) : "
+                + string.Join("; ", vaults.Select(v =>
+                {
+                    var topics = Directory.GetDirectories(v).Select(Path.GetFileName).Where(n => !n.StartsWith(".")).Take(40).ToArray();
+                    return topics.Length == 0 ? v : v + " (" + string.Join(", ", topics) + ")";
+                }))
+                + ". Quand la question porte sur ses notes, ses procédures, ses accès ou ses assistances, cherche d'abord là. ";
         }
 
         // Folders of C:\Fiteco open to Claude: all but the excluded ones (worked out at each question, so that a new
@@ -153,6 +170,21 @@ namespace Jarvis
             return Directory.GetDirectories(FITECO)
                 .Where(d => !Excluded.Contains(Path.GetFileName(d), StringComparer.OrdinalIgnoreCase))
                 .OrderBy(d => d).ToArray();
+        }
+
+        // The user's Obsidian vaults, as listed by Obsidian itself (%APPDATA%\obsidian\obsidian.json, "path" of each
+        // vault); those that no longer exist are left out
+        static string[] ObsidianVaults()
+        {
+            try
+            {
+                string list = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "obsidian", "obsidian.json");
+                if (!File.Exists(list)) return new string[0];
+                return Regex.Matches(File.ReadAllText(list, Encoding.UTF8), "\"path\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
+                    .Cast<Match>().Select(m => Regex.Unescape(m.Groups[1].Value))
+                    .Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            }
+            catch (Exception) { return new string[0]; }
         }
 
         // "C:\Fiteco\Autres (MyDashboard, ...); C:\Fiteco\Dia (...)": tells Claude where each project is, so that it
@@ -176,7 +208,8 @@ namespace Jarvis
         static IEnumerable<string> DenyRules()
         {
             return Excluded.Select(e => Rule(Path.Combine(FITECO, e), "**"))
-                .Concat(SecretFiles.Select(f => Rule(FITECO, "**/" + f)));
+                .Concat(SecretFiles.Select(f => Rule(FITECO, "**/" + f)))
+                .Concat(ObsidianVaults().Select(v => Rule(v, ".obsidian/**")));
         }
 
         // Nothing is kept once a question is answered (or has failed): the folder Claude Code makes for its working
@@ -199,7 +232,7 @@ namespace Jarvis
         string Run(string question)
         {
             Directory.CreateDirectory(ContextDir);
-            var folders = AllowedFolders();
+            var folders = AllowedFolders().Concat(ObsidianVaults()).ToArray();
             // Low effort: little thinking before answering (about twice as fast on a simple question)
             // No terminal, device or write access: only Read/Grep/Glob exist; every tool that runs a command, writes a file,
             // goes online or starts another agent is also denied by name, no MCP server is loaded, and hooks (which run
