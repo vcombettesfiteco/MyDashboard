@@ -177,7 +177,16 @@ function sendStatic(req, res, pathname, versioned) {
 const BOOT_ID = String(Date.now());
 let liveReloadClients = 0;
 
+// Only this machine may reach the dashboard: it listens on the loopback interface only (see server.listen), and a
+// request must name localhost as its host, so that a web page can't reach it through DNS rebinding.
+const LOCAL_HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
+
 const server = http.createServer(async (req, res) => {
+  if (!LOCAL_HOSTS.has(String(req.headers.host).toLowerCase())) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Accès refusé');
+    return;
+  }
   const [pathname, search = ''] = req.url.split('?');
   const params = new URLSearchParams(search);
   try {
@@ -244,7 +253,7 @@ server.on('error', (err) => {
   process.exit(0);
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, '127.0.0.1', () => {
   console.log(`Serveur démarré sur ${DASHBOARD_URL}`);
 
   // Keep every tile's data warm: the page then gets cached values at once. Each source refreshes on its own.
