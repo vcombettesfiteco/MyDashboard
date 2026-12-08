@@ -393,6 +393,16 @@ namespace Jarvis
             }
         }
 
+        // Whisper's initial prompt: the work vocabulary it would otherwise mishear (Mya heard as "mia", Generix as
+        // "générique"...). Kept short (Whisper reads at most ~220 tokens of it) and without accents, since the
+        // command line goes through the ANSI code page.
+        const string Prompt = "Conversation avec JARVIS sur le travail chez Fiteco : MyFiteco, Mya, MySI, DIA, Coala, Silae, "
+            + "Generix, la PA, Bridge, la GED, Dispatch, Digital Factory, Cmder, webhook, queue, facture d'achat, facture de vente, "
+            + "avoir interne, litige, dossier, tenant, SIREN, SIRET, MEP, recette, preprod, release, merge, commit, Jira. "
+            + "Projets : MyFiteco-Api, MyFiteco-Web, Myfiteco-Cmder, MyFiteco-Idp, MyFiteco-Notifier, MyFiteco-Export-Facture, "
+            + "Mya-API, Mya-Web, Mya-Cmder, DIA-GestionInterne, DigitalFactory-Queue, DigitalFactory-Queue-Webhooks, "
+            + "ged-facture-api, Lib-Generix, Lib-MyFitecoSchemas, Supervision-API, MyDashboard.";
+
         string Transcribe(byte[] pcm)
         {
             string wav = WavPath;
@@ -404,7 +414,7 @@ namespace Jarvis
             int audioCtx = Math.Min(1500, (int)Math.Ceiling(seconds / 30 * 1500) + 128);
             int threads = Math.Max(4, Math.Min(12, Environment.ProcessorCount - 2));
             var info = new ProcessStartInfo(CliPath(), string.Format(
-                "-m \"{0}\" -f \"{1}\" -l fr -nt -np -t {2} -ac {3} -bs 1 -bo 1 --prompt \"Conversation avec JARVIS.\"", ModelPath(), wav, threads, audioCtx))
+                "-m \"{0}\" -f \"{1}\" -l fr -nt -np -t {2} -ac {3} -bs 1 -bo 1 --prompt \"{4}\"", ModelPath(), wav, threads, audioCtx, Prompt))
             {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
                 StandardOutputEncoding = Encoding.UTF8, WorkingDirectory = Path.GetDirectoryName(CliPath()),
